@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hero.svg" width="100%" alt="Chukwuebuka Madu — backend and systems engineer. I build the machinery behind the interface. Animated diagram of the Transform request path from agents and a React app through FastAPI, PostgreSQL and Redis Streams to workers and S3 storage." />
+<img src="assets/hero.svg" width="100%" alt="Chukwuebuka Madu — backend and systems engineer. I build the machinery behind the interface. Animated diagram of the Transform request path from agents and a React app through FastAPI (with a separate identity service), PostgreSQL and Redis Streams to workers and S3 storage." />
 
 <br/>
 
@@ -26,10 +26,10 @@ A few habits show up in everything I build:
 
 - **I write the plan before the code.** Larger features start as a design doc and an audit of what already exists, and they say plainly what is not finished yet.
 - **I keep the domain separate from the frameworks.** Business rules live in plain Python. Databases, queues, payment providers and LLMs connect through ports and adapters, so I can swap them out and test them with fakes.
-- **I go down a layer when it's worth it.** When runtime type checking in pure Python cost too much, I wrote the hot path as a CPython C-extension.
-- **I build software that AI agents can use.** That means real interfaces with real authorization (OAuth, scoped tools, the same service layer the REST API uses), not a chatbot bolted onto the side.
+- **I go down a layer when it's worth it.** When runtime type checking in pure Python cost too much, I wrote the hot path as a CPython C-extension. When Study Time needed a fast local engine, I wrote it in Rust and exposed it to Python with PyO3.
+- **I build software that AI agents can use.** That means real interfaces with real authorization (OAuth, scoped tools, the same service layer the REST API uses), and tools an agent can call over MCP, not a chatbot bolted onto the side.
 
-> **Right now:** building *cloud workspaces* for Transform, which are persistent Python environments that agents can drive through MCP. The rule behind them: the runtime is disposable, the workspace is not.
+> **Right now:** splitting Transform's authentication into its own identity service, and shipping *Study Time*, a set of Claude skills backed by a local Rust engine.
 
 <br/>
 
@@ -37,11 +37,12 @@ A few habits show up in everything I build:
 
 <table>
   <tr>
-    <td><b>Languages</b><br/><sub>Python · TypeScript · C · Java</sub></td>
+    <td><b>Languages</b><br/><sub>Python · TypeScript · C · Rust · Java</sub></td>
     <td>
       <img src="assets/icons/python.svg" width="44" alt="Python" title="Python" />
       <img src="assets/icons/typescript.svg" width="44" alt="TypeScript" title="TypeScript" />
       <img src="assets/icons/c.svg" width="44" alt="C" title="C (CPython C-API)" />
+      <img src="assets/icons/rust.svg" width="44" alt="Rust" title="Rust (with PyO3 bindings)" />
       <img src="assets/icons/java.svg" width="44" alt="Java" title="Java" />
     </td>
   </tr>
@@ -67,9 +68,10 @@ A few habits show up in everything I build:
     </td>
   </tr>
   <tr>
-    <td><b>AI &amp; agents</b><br/><sub>MCP servers, LLM APIs</sub></td>
+    <td><b>AI &amp; agents</b><br/><sub>MCP servers, Claude skills, LLM APIs</sub></td>
     <td>
       <img src="assets/icons/mcp.svg" width="44" alt="Model Context Protocol" title="Model Context Protocol" />
+      <img src="assets/icons/claude.svg" width="44" alt="Claude" title="Claude Code skills and plugins" />
       <img src="assets/icons/llm.svg" width="44" alt="LLM APIs" title="LLM APIs via OpenAI-compatible SDK (OpenAI, Groq)" />
     </td>
   </tr>
@@ -105,16 +107,33 @@ A few habits show up in everything I build:
 
 A full file-conversion platform covering documents, images, audio, video, ebooks, fonts and archives. The API never does the heavy work. It validates the job, queues it, and streams progress back while separate workers do the conversion.
 
-- **Layered with Domain-Driven Design:** `domain → application → infrastructure → presentation`, with 18 application ports. Queues, storage, payments, email, LLMs and container runtimes are all swappable adapters.
+- **Layered with Domain-Driven Design:** `domain → application → infrastructure → presentation`, with 16 application ports. Queues, object storage, LLMs, container runtimes and telemetry are all swappable adapters.
 - **Reliable job processing:** Redis Streams consumer groups, retry with backoff, `XAUTOCLAIM` to recover messages stuck with a dead consumer, and a dead-letter stream for replaying failed jobs. Live progress reaches the browser over SSE.
-- **Security built in from the start:** opt-in encryption at rest (chunked AES-256-GCM with per-user keys derived via HKDF), single-use verification tokens stored only as SHA-256 hashes, responses that don't reveal whether an account exists, and an app that refuses to boot with unsafe production config.
-- **Usable by AI agents:** a remote MCP server with OAuth 2.1 + PKCE and dynamic client registration. It calls the *same* application services as the REST API, so no authorization rule is written twice.
-- **Tested and gated:** 2,100+ pytest test functions, Vitest on the frontend, `pyrefly` type checking in CI, and deploys that only run after CI passes.
+- **Identity as its own service:** sign-in, API keys and OAuth moved out into a separate identity service. The API verifies RS256 tokens locally against its JWKS, with no call on the request path. REST and MCP tokens use different audiences, so an agent's token can't reach account endpoints.
+- **Security built in from the start:** opt-in encryption at rest (chunked AES-256-GCM with per-user keys derived via HKDF), and an app that refuses to boot with unsafe production config.
+- **Usable by AI agents:** a remote MCP server that calls the *same* application services as the REST API, so no authorization rule is written twice. Grants are folder-scoped and checked by introspection, so revoking a connection takes effect on the next call, not when the token expires.
+- **Tested and gated:** about 2,000 pytest test functions, Vitest on the frontend and `pyrefly` type checking in CI. Changes move `dev → staging → main`, and every production deploy re-runs the full suite on the exact commit first.
 
 <sub>**Stack:** Python · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL · Redis Streams · S3 (MinIO / Backblaze B2) · Stripe · React 18 · TypeScript · Vite · Tailwind · Docker · Prometheus</sub><br/>
 **[Source →](https://github.com/Michex111/transform)** &nbsp;·&nbsp; **[Live →](https://transform-to.com)**<br/>
 <a href="https://transform-to.com"><img src="https://img.shields.io/website?url=https%3A%2F%2Ftransform-to.com&label=transform-to.com&style=flat-square&labelColor=0B1122&up_color=22D3EE&down_color=F43F5E" alt="Live status of transform-to.com" /></a>
 <a href="https://github.com/Michex111/transform/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Michex111/transform/ci.yml?branch=main&label=CI&style=flat-square&labelColor=0B1122&color=3B82F6" alt="Transform CI status on main" /></a>
+
+<br/>
+
+<a href="https://github.com/Michex111/study-time-skills"><img src="assets/projects/study-time.svg" width="100%" alt="Study Time — Claude skills backed by a local Rust engine over MCP. Built with Rust, PyO3, Python, SQLite, MCP and Claude Code." /></a>
+
+Ten Claude skills that turn lecture notes into a study plan, then quiz, test and track a student against it. The skills are the easy part. Most of the engineering is in the local tools they call: a Rust engine that keeps the plan, the history and the token budget under control.
+
+- **Three layers with clear jobs:** skill instructions (`SKILL.md`) on top, a Python MCP server and CLI in the middle, and a Rust core underneath with SQLite storage, versioned migrations and an incremental indexer. PyO3 joins Rust to Python.
+- **Built for an LLM's context window:** a skill asks for exactly the lines a step needs (one lesson's objectives, a single item) within a token budget, and content already sent in the chat isn't sent again.
+- **Defensive about its own data:** the memory file is validated before any skill trusts it, and updates rewrite single blocks instead of the whole file, with backups.
+- **Shipped like a real tool:** CI runs `cargo fmt`, `clippy -D warnings` and tests on Linux, macOS and Windows, plus pytest and Playwright page checks. Tagged releases build wheels for five platform targets with maturin, smoke-test them, and attach them to a GitHub release. It installs as a Claude Code plugin marketplace.
+
+<sub>**Stack:** Rust · rusqlite · PyO3 · maturin · Python · MCP · SQLite · Jinja · Playwright · GitHub Actions</sub><br/>
+**[Source →](https://github.com/Michex111/study-time-skills)** &nbsp;·&nbsp; `/plugin marketplace add Michex111/study-time-skills`<br/>
+<a href="https://github.com/Michex111/study-time-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Michex111/study-time-skills/ci.yml?branch=main&label=CI&style=flat-square&labelColor=0B1122&color=3B82F6" alt="Study Time CI status on main" /></a>
+<a href="https://github.com/Michex111/study-time-skills/releases"><img src="https://img.shields.io/github/v/release/Michex111/study-time-skills?label=release&style=flat-square&labelColor=0B1122&color=8B5CF6" alt="Latest Study Time release" /></a>
 
 <br/>
 
@@ -147,18 +166,13 @@ The analysis backend for a browser extension that highlights predatory clauses i
 
 <br/>
 
-<a href="https://github.com/Michex111/Pro-URL-shortner"><img src="assets/projects/url-shortener.svg" width="100%" alt="Pro URL Shortener — async FastAPI service with Base62 IDs and a Redis cache-aside layer. Built with FastAPI, async SQLAlchemy, PostgreSQL and Redis." /></a>
-
-A small project with deliberate choices. Each short code is the Base62 encoding of the row's primary key, so codes can never collide and there are no random retries. Redirects go through a Redis cache-aside layer with a TTL, and submitting the same URL twice returns the existing code. It uses an async stack from the route down to the database session.
-
-<sub>**Stack:** Python · FastAPI · async SQLAlchemy · PostgreSQL · Redis · Pydantic</sub><br/>
-**[Source →](https://github.com/Michex111/Pro-URL-shortner)**
+**More on my GitHub:** [Pro URL Shortener](https://github.com/Michex111/Pro-URL-shortner), an async FastAPI service where each short code is the Base62 encoding of the row's primary key, so codes never collide, with a Redis cache in front of redirects · [Grade Tracker](https://github.com/Michex111/grade-tracker), a React + TypeScript and Flask app for GPA statistics.
 
 <br/>
 
 <img src="assets/sections/activity.svg" alt="04 — Activity" />
 
-<img src="assets/generated/stats.svg" width="100%" alt="GitHub activity card: original public repositories, commits in the last 12 months, stars, and language breakdown by bytes of code." />
+<img src="assets/generated/stats.svg" width="100%" alt="GitHub activity card: original public repositories, all-time contributions, commits in the last 12 months, stars, and language breakdown by bytes of code." />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/generated/snake-dark.svg" />
